@@ -31,4 +31,4 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/mugi-comfyui-video:latest
+          tags: ghcr.io/${{ github.repository_owner }}/mugi-video-comfyui:latest
