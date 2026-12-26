@@ -1,0 +1,65 @@
+name: build-rs-image
+on:
+  workflow_dispatch:
+  push:
+    paths: ["Dockerfile.rs", ".github/workflows/build-rs.yml"]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - uses: docker/setup-buildx-action@v3
+      - name: Build (load for import test)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.rs
+          load: true
+          tags: mugi-rs-comfyui:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Import test (ComfyUI CPU boot, RS node registered)
+        run: |
+          docker run --rm --entrypoint bash mugi-rs-comfyui:test -c '
+            cd /opt/ComfyUI
+            git describe --tags
+            git -C custom_nodes/ComfyUI_RS_MultiCharacter_Sampler rev-parse HEAD
+            timeout 240 python main.py --cpu --listen 127.0.0.1 --port 8188 > /tmp/comfy.log 2>&1 &
+            pid=$!
+            ok=0
+            for i in $(seq 1 70); do
+              if curl -sf http://127.0.0.1:8188/object_info/RSMultiCharacterPrompts -o /tmp/oi.json; then ok=1; break; fi
+              sleep 3
+            done
+            echo "--- comfy log tail ---"
+            tail -n 80 /tmp/comfy.log
+            kill $pid 2>/dev/null || true
+            if [ "$ok" != "1" ]; then echo "object_info never answered"; exit 1; fi
+            grep -q RSMultiCharacterPrompts /tmp/oi.json && echo "RS node registered OK"
+          '
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.rs
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/mugi-rs-comfyui:latest
+          cache-from: type=gha
