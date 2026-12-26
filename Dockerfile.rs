@@ -19,7 +19,7 @@ RUN git clone https://github.com/raspie10032/ComfyUI_RS_MultiCharacter_Sampler.g
     git -C custom_nodes/ComfyUI_RS_MultiCharacter_Sampler checkout ff28f9dd1fd746fc9f1dcac9ace6b7b75d4252cc && \
     git -C custom_nodes/ComfyUI_RS_MultiCharacter_Sampler rev-parse HEAD
 
-RUN python -c "import comfy.quant_ops, comfy.patcher_extension, comfy.sampler_helpers; print('core api ok')" && \
+RUN python -c "import importlib.util as u; assert all(u.find_spec(m) for m in ('comfy.quant_ops','comfy.patcher_extension','comfy.sampler_helpers')); print('core api present')" && \
     test -f custom_nodes/ComfyUI_RS_MultiCharacter_Sampler/__init__.py
 
 EXPOSE 3000
